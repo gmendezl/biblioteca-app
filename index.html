@@ -545,8 +545,13 @@ async function addFiles(files){
   }
 }
 function cleanUrl(u){try{const x=new URL(u);[...x.searchParams.keys()].forEach(k=>{if(/^(utm_|fbclid|gclid|mc_|sfmc|testind|igshid|si$)/i.test(k))x.searchParams.delete(k)});return x.toString()}catch(e){return u}}
+function normUrl(raw){
+  let t=String(raw||"").trim();const m=t.match(/https?:\/\/[^\s<>"']+/i)||t.match(/(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[^\s<>"']*)?/i);
+  if(!m)return null;t=m[0].replace(/[).,;]+$/,"");if(!/^https?:\/\//i.test(t))t="https://"+t;
+  try{new URL(t);return t}catch(e){return null}}
 function addLink(raw){
-  const url=cleanUrl(raw.trim());
+  const n=normUrl(raw);if(!n){toast("No encontré un enlace en lo que pegaste");return false}
+  const url=cleanUrl(n);
   if(items().some(f=>f.url===url)){toast("Ese enlace ya está en la biblioteca");return}
   const h=host(url),last=decodeURIComponent((new URL(url).pathname.split("/").filter(Boolean).pop()||"")).replace(/[-_]+/g," ");
   const id=uniqueId(today()+"-"+slug(h+"-"+last));
@@ -557,7 +562,7 @@ function openAdd(){
   openId="__add";$("#scrim").hidden=false;const d=$("#drawer");d.hidden=false;
   d.innerHTML=`<button class="close" id="closeBtn" aria-label="Cerrar">✕</button><h2>Añadir</h2>
    <div class="addzone" id="pickBtn">Arrastra aquí PDFs, Word o imágenes<br>o <b>haz clic para elegir archivos</b></div>
-   <form class="addform" id="linkForm"><label>O pega un enlace<input id="aUrl" type="url" placeholder="https://…" required></label><button class="btn primary" type="submit">Guardar enlace</button></form>
+   <form class="addform" id="linkForm" novalidate><label>O pega un enlace<input id="aUrl" type="text" inputmode="url" autocomplete="off" placeholder="Pega aquí el enlace, con o sin https://"></label><button class="btn primary" type="submit">Guardar enlace</button></form>
    <p class="note">Se guarda al instante en tu repositorio de GitHub. En 1 o 2 minutos la IA le agrega título, resumen y etiquetas.</p>`;
 }
 
@@ -646,7 +651,7 @@ document.addEventListener("submit",async e=>{
     mutate(d=>{const f=d.fichas.find(x=>x.id===fid);if(!f)return;Object.assign(f,patch);if(f.analisisError){f.analizado=true;delete f.analisisError;delete f.intentos}},"Edita: "+title);
     toast("Cambios guardados");return;
   }
-  if(e.target.id==="linkForm"){addLink($("#aUrl").value);closeDrawer()}
+  if(e.target.id==="linkForm"){if(addLink($("#aUrl").value)!==false)closeDrawer()}
   if(e.target.id==="loginForm"){
     $("#lErr").textContent="Revisando…";
     try{const token=await descifrarAcceso($("#lPw").value);
@@ -684,7 +689,7 @@ document.addEventListener("paste",e=>{
   if(!ready())return;const tag=(document.activeElement?.tagName||"");if(tag==="INPUT"||tag==="TEXTAREA")return;
   const files=[...(e.clipboardData?.files||[])];if(files.length){e.preventDefault();addFiles(files);return}
   const txt=(e.clipboardData?.getData("text")||"").trim();
-  const urls=txt.split(/\s+/).filter(u=>/^https?:\/\/\S+$/i.test(u));
+  const urls=(txt.match(/https?:\/\/[^\s<>"']+/gi)||[]);
   if(urls.length){e.preventDefault();urls.forEach(addLink)}
 });
 
